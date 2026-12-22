@@ -79,6 +79,32 @@ function coinHTML(currency = {}, { empty = "No coin" } = {}) {
 function addCoins(into, c = {}) { for ( const [k] of COINS ) into[k] = (into[k] ?? 0) + (Number(c[k]) || 0); return into; }
 
 /* -------------------------------------------- */
+/*  Holding the players at the Hearth           */
+/* -------------------------------------------- */
+
+/** Letting the players in lasts this long; after that whoever joins is held again, so the next session starts here too. */
+const RELEASE_MS = 12 * 60 * 60 * 1000;
+const holdOn = () => !!game.settings.get(ID, "holdPlayers");
+/** Whether players are kept at the Hearth: from joining until the GM lets them in. */
+const playersHeld = () => holdOn() && Date.now() - (Number(game.settings.get(ID, "releasedAt")) || 0) > RELEASE_MS;
+/** Whether this user can't close the Hearth. The GM always can. */
+const isHeld = () => !game.user.isGM && playersHeld();
+
+/** Runs on every client when the hold changes: bring players to the Hearth, or take them off it. */
+function applyHold() {
+  if ( !game.ready || game.user.isGM ) return;
+  if ( playersHeld() ) Hearth.open();
+  else Hearth.instance?.close();
+}
+
+/** GM: take every player off the Hearth and into the world. */
+async function letPlayersIn() {
+  if ( !game.user.isGM ) return;
+  await game.settings.set(ID, "releasedAt", Date.now());
+  ui.notifications.info("The players are in the world.");
+}
+
+/* -------------------------------------------- */
 /*  Session recaps (journal pages)              */
 /* -------------------------------------------- */
 
@@ -277,7 +303,7 @@ async function beginSession() {
     <div class="form-group"><label>Where the party is</label><input type="text" name="location" value="${esc(String(prepared?.location || state().location || ""))}" placeholder="${esc(locationText() || "e.g. On the road to Thornhill")}"></div>
     <div class="form-group"><label>Players</label><select name="reveal">
       <option value="now">Show the recap now</option><option value="later">Keep it hidden until I reveal it</option></select></div>
-    <div class="form-group"><label class="checkbox"><input type="checkbox" name="open" checked> Open the Hearth for everyone</label></div>
+    <div class="form-group"><label class="checkbox"><input type="checkbox" name="open" checked> Open the Hearth for everyone${holdOn() ? " and keep players there until you let them in" : ""}</label></div>
     <div class="form-group"><label class="checkbox"><input type="checkbox" name="log" checked> Keep a session log (combats, rolls, loot, /note)</label></div>
   </div>`;
   const form = (event, button) => new foundry.applications.ux.FormDataExtended(button.form).object;
@@ -314,7 +340,7 @@ async function beginSession() {
   // The Atlas's trail: "Previously on" in the map replays the moves since this stamp.
   safe(() => atlas()?.stampSession?.({ n: num, date: dateNow() }));
   if ( Hearth.instance ) Object.assign(Hearth.instance, { viewN: num, resetScroll: true, mode: "board" });
-  if ( data.open ) showEveryone();
+  if ( data.open ) await showEveryone();
   else Hearth.open();
   if ( !html ) page?.sheet?.render(true);
 }
@@ -408,6 +434,11 @@ export class Hearth extends ApplicationV2 {
     this.instance ??= new Hearth();
     return this.instance.render({ force: true });
   }
+  /** Players can't close it by any route (button, key, another module) while the GM is holding them here. */
+  async close(options) {
+    if ( isHeld() ) return this;
+    return super.close(options);
+  }
   static refresh() {
     const app = this.instance;
     if ( !app?.rendered ) return;
@@ -436,6 +467,7 @@ export class Hearth extends ApplicationV2 {
     const sessionLabel = `Session ${current || 1}`;
     const curSpan = latest?.n === current ? currentSpan(latest) : null;
     const running = Log.live();
+    const held = playersHeld();
     const where = locationText();
     const headTitle = latest?.n === current ? latest.title : "";
 
@@ -477,10 +509,12 @@ export class Hearth extends ApplicationV2 {
           ${GM ? `<button type="button" class="cui-btn hh-btn ${Tools.draftFor(current + 1) ? "hh-on" : ""}" data-act="prepare" title="${Tools.draftFor(current + 1) ? `Session ${current + 1} is drafted: edit it. Nothing starts until you begin it` : `Write session ${current + 1} ahead of time (title, recap, where the party is) without starting it`}"><i class="fa-solid fa-pen-nib"></i><span>${Tools.draftFor(current + 1) ? `Edit session ${current + 1}` : `Prepare session ${current + 1}`}</span></button>` : ""}
           ${GM && !running ? `<button type="button" class="cui-btn hh-btn" data-act="begin" title="Start the next session: write its recap and open the Hearth for everyone"><i class="fa-solid fa-fire"></i><span>Begin session ${current + 1}</span></button>` : ""}
           ${GM ? `
-            <button type="button" class="cui-btn hh-btn hh-icon" data-act="show" title="Open the Hearth on every player's screen"><i class="fa-solid fa-tower-broadcast"></i></button>
+            ${held ? `<button type="button" class="cui-btn hh-btn hh-on" data-act="release" title="Players can't leave the Hearth until you click this. It closes the Hearth on every player's screen"><i class="fa-solid fa-door-open"></i><span>Let players in</span></button>`
+              : `<button type="button" class="cui-btn hh-btn hh-icon" data-act="show" title="${holdOn() ? "Bring every player to the Hearth and keep them there until you let them in" : "Open the Hearth on every player's screen"}"><i class="fa-solid fa-tower-broadcast"></i></button>`}
             <button type="button" class="cui-btn hh-btn hh-icon ${this.arrange ? "hh-on" : ""}" data-act="arrange" title="Choose which panels players see"><i class="fa-solid fa-eye"></i></button>` : ""}
           ${game.user.isGM ? `<button type="button" class="cui-btn hh-btn hh-icon ${this.asPlayer ? "hh-on" : ""}" data-act="as-player" title="${this.asPlayer ? "Back to the GM view" : "See the Hearth as a player sees it"}"><i class="fa-solid ${this.asPlayer ? "fa-user-shield" : "fa-user"}"></i></button>` : ""}
-          <button type="button" class="cui-btn hh-btn hh-enter" data-act="close" title="Close the Hearth (reopen it from the token controls)"><span>Enter the world</span><i class="fa-solid fa-arrow-right"></i></button>
+          ${held && !GM ? `<span class="hh-waiting"><i class="fa-solid fa-hourglass-half"></i>Waiting for the GM to begin</span>`
+            : `<button type="button" class="cui-btn hh-btn hh-enter" data-act="close" title="${held ? "Close the Hearth on your screen only; players stay until you let them in" : "Close the Hearth (reopen it from the token controls)"}"><span>Enter the world</span><i class="fa-solid fa-arrow-right"></i></button>`}
         </nav>
         ${this.asPlayer ? `<div class="hh-preview"><i class="fa-solid fa-user"></i> You're seeing what players see. <button type="button" class="hh-more" data-act="as-player">Back to the GM view</button></div>` : ""}
         ${this.mode === "chronicle" ? `<div class="hh-scroll" data-scroll="chronicle">${this.#chronicle(list, running)}</div>` : `<div class="hh-scroll" data-scroll="board">
@@ -980,7 +1014,8 @@ export class Hearth extends ApplicationV2 {
       case "chronicle": this.mode = this.mode === "chronicle" ? "board" : "chronicle"; this.resetScroll = true; return this.render();
       case "chron-open": this.viewN = Number(el.dataset.n); this.mode = "board"; this.resetScroll = true; return this.render();
       case "log": return GM && this.#openLog(Number(el.dataset.n));
-      case "show": if ( GM ) { showEveryone(); ui.notifications.info("The Hearth is open on every connected player's screen."); } return;
+      case "show": if ( GM ) { await showEveryone(); ui.notifications.info(`The Hearth is open on every connected player's screen.${holdOn() ? " They stay there until you let them in." : ""}`); } return;
+      case "release": return letPlayersIn();
       case "arrange": this.arrange = !this.arrange; return this.render();
       case "panel": {
         if ( !GM ) return;
@@ -1175,7 +1210,9 @@ function embers(canvas) {
   return { stop: () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); } };
 }
 
-function showEveryone() {
+/** Open the Hearth on every screen and, with the hold on, keep the players there. */
+async function showEveryone() {
+  if ( game.user.isGM && holdOn() ) await game.settings.set(ID, "releasedAt", 0);
   game.socket.emit(SOCKET, { type: "open" });
   Hearth.open();
 }
@@ -1203,12 +1240,16 @@ Hooks.once("init", () => {
   game.settings.register(ID, "state", { scope: "world", config: false, type: Object, default: {}, onChange: () => Hearth.refresh() });
   game.settings.register(ID, "openOnJoin", { name: "Open the Hearth when people join", hint: "Everyone sees the Hearth when they load the world. Each player can turn it off for themselves below.",
     scope: "world", config: true, type: Boolean, default: true });
-  game.settings.register(ID, "skipAuto", { name: "Don't open the Hearth for me when I join", hint: "Only for this browser. The GM's Begin session and Show everyone still open it.",
+  game.settings.register(ID, "skipAuto", { name: "Don't open the Hearth for me when I join", hint: "Only for this browser. The GM's Begin session and Show everyone still open it, and so does joining while the GM is keeping players at the Hearth.",
     scope: "client", config: true, type: Boolean, default: false });
+  game.settings.register(ID, "holdPlayers", { name: "Keep players at the Hearth until the GM lets them in", hint: "Players join on the Hearth and can't close it until the GM clicks Let players in. Twelve hours after that, anyone who joins is kept there again, ready for the next session.",
+    scope: "world", config: true, type: Boolean, default: true, onChange: applyHold });
+  // When the GM last let the players in (ms); 0 while they are being held.
+  game.settings.register(ID, "releasedAt", { scope: "world", config: false, type: Number, default: 0, onChange: applyHold });
   game.settings.registerMenu(ID, "calendarMenu", { name: "Campaign calendar", label: "Edit the calendar", hint: "Name the 12 months, 4 seasons and 7 weekdays, set the year, add days of note, and make it the world calendar.",
     icon: "fa-solid fa-calendar-days", type: CalendarEditor, restricted: true });
   game.keybindings.register(ID, "open", { name: "Open the Hearth", editable: [], onDown: () => { Hearth.open(); return true; } });
-  game.modules.get(ID).api = { open: () => Hearth.open(), showEveryone, beginSession, calendar: { def: Cal.calendarDef, today: () => (Cal.isActive() ? Cal.dateParts() : null), isActive: Cal.isActive, isWinter: Cal.isWinter,
+  game.modules.get(ID).api = { open: () => Hearth.open(), showEveryone, letPlayersIn, playersHeld, beginSession, calendar: { def: Cal.calendarDef, today: () => (Cal.isActive() ? Cal.dateParts() : null), isActive: Cal.isActive, isWinter: Cal.isWinter,
       upcoming: Cal.upcoming, edit: () => CalendarEditor.open() },
     sessions: () => sessions().map(s => ({ n: s.n, title: s.title, date: s.date, pageId: s.page.id, revealed: s.revealed, location: s.location })),
     endSession, location: locationText, setLocation: async text => { const before = locationText(); await setState({ location: String(text ?? "").trim() }); Log.locationChanged(before, locationText()); },
@@ -1225,7 +1266,7 @@ Hooks.once("ready", () => {
     if ( msg?.type === "reload" ) foundry.utils.debouncedReload();
     Log.onSocket(msg);
   });
-  if ( game.settings.get(ID, "openOnJoin") && !game.settings.get(ID, "skipAuto") ) Hearth.open();
+  if ( isHeld() || (game.settings.get(ID, "openOnJoin") && !game.settings.get(ID, "skipAuto")) ) Hearth.open();
   if ( isLeadGM() ) Tools.firstRun().catch(err => console.error(`${ID} | first run`, err));
 });
 

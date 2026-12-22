@@ -1,8 +1,17 @@
-# Campaign Hearth (0.7.0)
+# Campaign Hearth (0.8.0)
 
-The screen every session starts on. A full-screen title card with painted art on one side and the board on the other: the session number, the in-game date, the "Previously on…" recap, and dashboards players can read before play begins. "Enter the world" closes it.
+The screen every session starts on. A full-screen title card with painted art on one side and the board on the other: the session number, the in-game date, the "Previously on…" recap, and dashboards players can read before play begins. Players stay on it until the GM lets them in.
 
 Standalone. It reads Campaign Ledger, Campaign Atlas and Campaign Professions when they are active.
+
+## Players wait at the Hearth (0.8.0)
+- Players join on the Hearth and can't close it: instead of "Enter the world" they see "Waiting for the GM to begin". Refreshing or rejoining puts them back on it. Sheets, the Ledger and the Atlas still open on top.
+- **Let players in** (GM, in the bar) closes the Hearth on every player's screen. After that players can open and close it as they like, and anyone who joins late can close it.
+- The broadcast button and **Begin session** (with "Open the Hearth for everyone" ticked) bring everyone back and hold them again.
+- Letting players in lasts 12 hours. After that whoever joins is held again, so the next session starts here without the GM doing anything, even if players join first. They wait until a GM is on.
+- The GM is never held; "Enter the world" closes only the GM's own Hearth.
+- Turn it off in Module Settings ("Keep players at the Hearth until the GM lets them in"). While it holds players, it overrides "Open the Hearth when people join" and "Don't open the Hearth for me when I join".
+- API: `api.letPlayersIn()`, `api.showEveryone()`, `api.playersHeld()`.
 
 ## Look (0.7.0)
 
@@ -33,11 +42,11 @@ Session 1's card reads "The story begins…" instead of "Previously on…", and 
 ## Opening it
 - It opens for everyone when they join the world. Turn that off for the whole table in Module Settings ("Open the Hearth when people join"), or per browser ("Don't open the Hearth for me when I join").
 - The fire button in the token controls reopens it. Foundry ignores toolbar buttons until a scene is active; with no scene, use the keybinding "Open the Hearth" (unbound by default; set it in Configure Controls) or `game.modules.get("campaign-hearth").api.open()`.
-- The GM's broadcast button opens it on every connected player's screen.
+- The GM's broadcast button opens it on every connected player's screen and keeps players there (see above).
 
 ## GM controls (top bar)
 - **Begin session N**: enter a title and the recap (blank lines start new paragraphs), choose whether players see it now or later, and choose whether to open the Hearth for everyone. If you leave the recap blank, Foundry's editor opens so you can write it with formatting and links.
-- **Broadcast**: open the Hearth on every player's screen.
+- **Let players in** / **Broadcast**: one button that switches. While players are held it lets them in; after that it brings them back to the Hearth.
 - **Eye (Arrange)**: every panel gets an eye button. A hidden panel is dashed and tagged "GM only"; players don't get it at all.
 - **Art** (top-left of the art, on hover): a gallery of the art in the campaign modules, or Browse files for anything else. Each session keeps its own art, so older recaps show theirs. Tall art sits in a column beside the board; wide art fills the screen behind it (chosen automatically from the image's shape).
 - On the recap: **Edit recap** opens the journal page in Foundry's editor; **Title & date** changes the session's number, title and in-world date (keep it, set it to today, or none); the eye button hides or reveals the recap for players; the bin deletes the session (after asking), and the session count drops back if it was the latest. Renaming the page in the Session Recaps journal ("Session 3: New title") also renames it here.
@@ -80,6 +89,9 @@ Everything redraws live when actors, items, settings or recap pages change.
 ## Notes
 - The stylesheet is added by the script, not module.json: Foundry 14 puts module styles in a low cascade layer, where its own rules for buttons and headings win over a page that styles its own controls. Class names use the `hh-` prefix (the Ledger's Charter House already uses `ch-`).
 - The default art, `assets/art/thrall-storm.webp`, is cropped from the Book Port's Thrall art: private use only, like the Book Port.
+
+## Checked in Foundry: holding players (0.8.0, 22 Dec 2026)
+Blank test world, Foundry 14.369, only this module on, GM and one player connected at once. The player joined on the Hearth with no exit button; Escape and a scripted close did nothing. Let players in (real click) closed it on the player's screen, and the player could then open and close it. Broadcast and Begin session brought the player back and held them; a refresh kept them there, even with "Don't open the Hearth for me" on. A release 11 hours old still counted, one 13 hours old held the player on joining. Turning the setting off let the player out.
 
 ## Checked in Foundry: log, chronicle, moons (0.5.0, 15 Nov 2026)
 Real clicks: Where set to "On the road to Thornhill" (header and panel); Begin session 3 filled the title and recap from `Session 2 - Recap.md` written in the vault (bold and italics kept); a combat (gnoll dropped by Krusk in round 1, 3 rounds, one gnoll left standing), attacks with hit against AC, a skill check, an in-character line, loot, a day passing, a note from the feather button; End session 3 with closing notes wrote `Session 3 - Log.md` into the vault. Session 4 showed "coin +12 gp; gained Silk Rope (50 ft.)". The chronicle as GM and player (hidden session 2 left out, "3 days" between 1 and 3), clicking a card opens that recap. Moons: grid marks, tonight's sky for the player, editing the Blue Child's full moon moved it on the grid.

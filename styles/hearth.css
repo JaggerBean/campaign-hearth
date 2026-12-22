@@ -120,6 +120,7 @@
 .campaign-hearth .cui-btn.hh-enter { min-height: 34px; padding: 0 16px; background: var(--cui-accent); border-color: var(--cui-accent); color: var(--cui-accent-text); }
 .campaign-hearth .cui-btn.hh-enter i { color: inherit; }
 .campaign-hearth .cui-btn.hh-enter:hover { filter: brightness(1.08); }
+.campaign-hearth .hh-waiting { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 12px; color: var(--hh-muted); font-style: italic; white-space: nowrap; }
 
 .campaign-hearth .hh-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 24px; scrollbar-width: thin; scrollbar-color: var(--hh-line-strong) transparent; }
 
