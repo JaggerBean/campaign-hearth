@@ -701,7 +701,7 @@ export class Hearth extends ApplicationV2 {
       const pp = sys.skills?.prc?.passive ?? "–";
       const exh = Number(sys.attributes?.exhaustion) || 0;
       const insp = !!sys.attributes?.inspiration;
-      const fails = Number(a.getFlag("campaign-ledger", "deathFails")) || 0;
+      const fails = Number(a.flags["campaign-ledger"]?.deathFails) || 0;
       const statuses = [...(a.effects ?? [])].filter(e => e.active && !e.disabled && (e.statuses?.size || e.img) && !e.getFlag?.("dnd5e", "riders"))
         .filter(e => e.statuses?.size || e.isTemporary).slice(0, 6)
         .map(e => `<img src="${esc(e.img)}" alt="" title="${esc(e.name)}">`).join("");
