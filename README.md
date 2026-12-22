@@ -36,6 +36,13 @@ The campaign's own calendar: **12 months of 4 weeks** (7-day weeks, so 28-day mo
 - The **Calendar panel** shows the month as a 4 × 7 grid with today lit in the season's colour, days of note starred (hover for the note), a year ribbon coloured by season with a marker for today, the next three days of note, and arrows to look at other months.
 - The calendar is stored in the world setting `campaign-hearth.calendar`. Module API: `api.calendar.def()`, `today()`, `isActive()`, `isWinter()`, `upcoming(n)`, `edit()`.
 
+## Other calendars
+The campaign calendar is optional. If the world uses another one (dnd5e's Harptos or Greyhawk, or a Simple Timekeeping calendar), the Hearth reads it as it is and never changes it: the Calendar panel, the chronicle, the log and **Set the date** follow its months, weeks, leap days and seasons.
+- With **Simple Timekeeping**, years match its clock, and its weather and moons show when the Atlas has no weather.
+- The first-run setup leaves "Use the campaign calendar" unticked when the world has already chosen a calendar.
+- To switch to the campaign calendar later: Module Settings → Campaign Hearth → Edit the calendar.
+- The board no longer redraws every time the clock moves, only when the date changes (with the Ledger, whose panel shows the hour, it still does).
+
 ## Session 1
 Session 1's card reads "The story begins…" instead of "Previously on…", and Begin session 1 asks for the campaign intro (optional). From session 2 on it is the recap.
 

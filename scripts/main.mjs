@@ -13,6 +13,7 @@ const SOCKET = `module.${ID}`;
 // keeps the art it saved.
 const DEFAULT_ART = "";
 import * as Cal from "./calendar.mjs";
+import * as World from "./world-calendar.mjs";
 import { CalendarEditor } from "./calendar-editor.mjs";
 import * as Log from "./session-log.mjs";
 import * as Tools from "./gm-tools.mjs";
@@ -60,9 +61,10 @@ const panelShown = key => state().panels?.[key] !== false;
 function todayText() {
   const t = safe(() => ledger()?.today());
   if ( t?.text ) return t.text;
-  try { return game.time.calendar.format(game.time.components, "formatMonthDayYear"); }
-  catch(err) { return ""; }
+  return World.dateText();
 }
+/** The Atlas's weather, or Simple Timekeeping's. */
+const weatherNow = () => safe(() => atlas()?.weather()) ?? safe(() => World.weather());
 
 function formatCp(cp) {
   const f = ledger()?.logic?.formatCp;
@@ -139,17 +141,13 @@ function sessions() {
 
 /* ---------- days that passed ---------- */
 
-const secondsPerDay = () => {
-  const d = game.time.calendar?.days ?? {};
-  return (Number(d.hoursPerDay) || 24) * (Number(d.minutesPerHour) || 60) * (Number(d.secondsPerMinute) || 60);
-};
 const timeOf = page => {
   const t = page?.flags?.[ID]?.worldTime;
   return t === null || t === undefined || !Number.isFinite(Number(t)) ? null : Number(t);
 };
 /** Calendar days from one world time to another (midnights crossed). */
-const daysBetween = (a, b) => Math.floor(b / secondsPerDay()) - Math.floor(a / secondsPerDay());
-const monthDay = t => { try { return game.time.calendar.format(game.time.calendar.timeToComponents(t), "formatMonthDay"); } catch(err) { return ""; } };
+const daysBetween = (a, b) => World.dayIndex(b) - World.dayIndex(a);
+const monthDay = t => World.monthDayText(t);
 
 /**
  * How many in-world days the previous session covered, shown on this session's recap: from the previous session's start
@@ -189,8 +187,8 @@ function titleOf(page) {
 /** The in-world date a session started, read in today's calendar (so renamed months show), or the text saved with it. */
 function sessionDate(f) {
   if ( Number.isFinite(Number(f.worldTime)) && f.worldTime !== null ) {
-    try { return game.time.calendar.format(game.time.calendar.timeToComponents(Number(f.worldTime)), "formatMonthDayYear"); }
-    catch(err) { /* fall back to the saved text */ }
+    const text = World.dateText(Number(f.worldTime));
+    if ( text ) return text;
   }
   return f.gameDate ?? "";
 }
@@ -222,7 +220,7 @@ async function editLocation() {
   Log.locationChanged(before, locationText());
 }
 
-const dateNow = () => { try { return game.time.calendar.format(game.time.components, "formatMonthDayYear"); } catch(err) { return todayText(); } };
+const dateNow = () => World.dateText() || todayText();
 
 /** Edit a session's number, title and in-world date (GM). */
 async function editSession(page) {
@@ -488,7 +486,7 @@ export class Hearth extends ApplicationV2 {
     if ( view && !GM && !view.revealed ) view = [...list].reverse().find(x => x.revealed) ?? null;
     const art = view?.art || s.art || DEFAULT_ART;
     const zone = safe(() => atlas()?.partyZone());
-    const weather = safe(() => atlas()?.weather());
+    const weather = weatherNow();
     // The newest session can be hidden from players while its recap is drafted; the number still shows.
     const current = Math.max(Number(s.session) || 0, latest?.n ?? 0);
     const sessionLabel = `Session ${current || 1}`;
@@ -644,18 +642,14 @@ export class Hearth extends ApplicationV2 {
     const GM = gmView();
     const shown = list.filter(x => GM || x.revealed || x.n === list.at(-1)?.n);
     if ( !shown.length ) return `<div class="hh-chron-empty"><h2>The chronicle</h2><p class="hh-muted">No sessions yet. Each session you begin is added here, on the campaign calendar.</p></div>`;
-    const seasonIdx = t => {
-      if ( t === null || !Cal.isActive() ) return null;
-      try { return Math.floor((game.time.calendar.timeToComponents(t).month ?? 0) / 3); } catch(err) { return null; }
+    /** { name, tone } of the season a session started in, or null. */
+    const seasonOf = t => {
+      if ( t === null ) return null;
+      if ( !Cal.isActive() ) return safe(() => World.seasonAt(t));
+      const i = safe(() => Math.floor((game.time.calendar.timeToComponents(t).month ?? 0) / 3));
+      return i === null ? null : { name: Cal.calendarDef().seasons[i], tone: i };
     };
-    const yearOf = t => {
-      if ( t === null ) return "";
-      try {
-        const c = game.time.calendar.timeToComponents(t);
-        const y = (c.year ?? 0) + (game.time.calendar.years?.yearZero ?? 0);
-        return Cal.isActive() ? String(Cal.calendarDef().yearFormat || "Year {y}").replace("{y}", y) : String(y);
-      } catch(err) { return ""; }
-    };
+    const yearOf = t => (t === null ? "" : safe(() => World.yearText(t), ""));
     const out = [];
     let lastYear = null;
     shown.forEach((x, i) => {
@@ -673,10 +667,10 @@ export class Hearth extends ApplicationV2 {
       const tmp = document.createElement("div");
       tmp.innerHTML = raw.replace(/<\/(p|h\d|li|div|blockquote)>/gi, "</$1> ");
       const excerpt = (tmp.textContent ?? "").replace(/\s+/g, " ").trim();
-      const s = seasonIdx(x.worldTime);
-      const dateParts = x.date ? x.date.split(/,\s*/) : [];
-      out.push(`<article class="hh-chron-item ${s !== null ? `hh-cs${s}` : ""} ${x.revealed ? "" : "hh-secret"}" data-act="chron-open" data-n="${x.n}" title="Open session ${x.n}">
-        <div class="hh-chron-when"><b>${esc(dateParts[0] ?? "")}</b><small>${esc(Cal.isActive() && s !== null ? Cal.calendarDef().seasons[s] : "")}</small></div>
+      const s = seasonOf(x.worldTime);
+      const when = (x.worldTime !== null && monthDay(x.worldTime)) || x.date.split(/,\s*/)[0];
+      out.push(`<article class="hh-chron-item ${s ? `hh-cs${s.tone}` : ""} ${x.revealed ? "" : "hh-secret"}" data-act="chron-open" data-n="${x.n}" title="Open session ${x.n}">
+        <div class="hh-chron-when"><b>${esc(when)}</b><small>${esc(s?.name ?? "")}</small></div>
         <div class="hh-chron-node"><i></i></div>
         <div class="hh-chron-card">
           <div class="hh-chron-art" style="--art:url('${artURL(x.art || DEFAULT_ART)}')"></div>
@@ -758,6 +752,7 @@ export class Hearth extends ApplicationV2 {
 
   _calendar() {
     const GM = gmView();
+    if ( World.isOther() ) return this.#worldCalendar();
     if ( !Cal.isActive() ) {
       if ( !GM ) return null;
       return `<p class="hh-muted">The world still uses another calendar. The campaign calendar has 12 months of 4 weeks in 4 seasons; name them and switch to it in the editor.</p>
@@ -815,14 +810,52 @@ export class Hearth extends ApplicationV2 {
     </div>`;
   }
 
+  /** The calendar panel when the world uses a calendar other than the campaign's. */
+  #worldCalendar() {
+    const view = World.month(this.calOffset ?? 0), now = World.month();
+    const today = World.dayIndex(), viewingNow = view.first === now.first;
+    const days = World.weekdays(), moons = World.moons();
+    const cells = Array.from({ length: view.days }, (_, i) => {
+      const day = view.first + i;
+      const ph = moons.map(mo => ({ mo, ...World.moonPhase(mo, day) })).filter(x => x.full || x.new);
+      const tip = [day === today ? "Today" : "", ...ph.map(x => `${x.mo.name}: ${x.full ? "full" : "new"}`)].filter(Boolean).join(" · ");
+      const moonIcons = ph.length ? `<em class="hh-day-moons">${ph.map(x => Cal.moonSVG(x.f, x.mo.color, 10)).join("")}</em>` : "";
+      return `<div class="hh-day ${day === today ? "hh-today" : day < today ? "hh-past" : ""}" ${tip ? `title="${esc(tip)}"` : ""}><span>${i + 1}</span>${moonIcons}</div>`;
+    }).join("");
+    const sky = moons.map(mo => {
+      const p = World.moonPhase(mo, today), toFull = World.daysToFull(mo, today);
+      return `<li title="${esc(mo.name)}: ${esc(p.name.toLowerCase())}, ${p.lit}% lit">${Cal.moonSVG(p.f, mo.color, 22)}
+        <span><b>${esc(mo.name)}</b><small>${esc(p.name)}${toFull === 0 ? "" : ` · full ${toFull === 1 ? "tomorrow" : `in ${toFull} days`}`}</small></span></li>`;
+    }).join("");
+    const months = World.monthsOfYear(view);
+    const ribbon = months.map(x => `<span class="hh-rib ${x.season ? `hh-s${x.season.tone}` : "hh-rib-plain"} ${x.first === now.first ? "hh-rib-now" : ""} ${x.first === view.first ? "hh-rib-view" : ""}"
+      title="${esc(x.name)}${x.season ? ` (${esc(x.season.name)})` : ""}">${x.first === now.first ? `<b style="left:${Math.round(((today - now.first + 0.5) / now.days) * 100)}%"></b>` : ""}</span>`).join("");
+    return `<div class="hh-cal">
+      <div class="hh-cal-head">
+        <button type="button" class="hh-nav" data-act="cal-move" data-d="-1" title="Previous month"><i class="fa-solid fa-chevron-left"></i></button>
+        <div class="hh-cal-title"><h3>${esc(view.name)}</h3>
+          <div class="hh-muted">${view.season ? `${esc(view.season.name)} · ` : ""}${view.year + World.yearShift()}</div></div>
+        <button type="button" class="hh-nav" data-act="cal-move" data-d="1" title="Next month"><i class="fa-solid fa-chevron-right"></i></button>
+      </div>
+      <div class="hh-cal-grid hh-season-${view.season?.tone ?? 0}" style="grid-template-columns:repeat(${days.length || 7}, 1fr)">
+        ${days.map(n => `<div class="hh-dow" title="${esc(n)}">${esc(n.slice(0, 3))}</div>`).join("")}
+        ${"<div></div>".repeat(World.blanksBefore(view))}${cells}
+      </div>
+      <div class="hh-ribbon" style="grid-template-columns:${months.map(x => `minmax(3px, ${x.days}fr)`).join(" ")}" title="The year">${ribbon}</div>
+      ${sky ? `<ul class="hh-sky" title="Tonight's sky">${sky}</ul>` : ""}
+      ${!viewingNow ? `<button type="button" class="hh-more" data-act="cal-today">Back to today</button>` : ""}
+    </div>`;
+  }
+
   _world() {
     const rows = [];
     const t = safe(() => ledger()?.today());
     const date = todayText();
     if ( date || gmView() ) rows.push(["fa-calendar-day", "Date", `${date ? esc(date) : `<span class="hh-muted">No calendar date</span>`}${t?.clock ? ` <span class="hh-muted">· ${esc(t.clock)}</span>` : ""}${gmView() ? `<span class="hh-wx-btns">
         <button type="button" class="hh-mini" data-act="set-date" title="Set the in-world date and time"><i class="fa-solid fa-pen"></i></button></span>` : ""}`]);
-    const w = safe(() => atlas()?.weather());
-    if ( w?.season ) rows.push(["fa-leaf", "Season", esc(w.season)]);
+    const w = weatherNow();
+    const season = w?.season || (World.isOther() ? safe(() => World.seasonAt())?.name : "");
+    if ( season ) rows.push(["fa-leaf", "Season", esc(season)]);
     if ( w?.text || (atlas() && gmView()) ) {
       const roll = w?.roll ? ` <span class="hh-muted" title="2d6${w.roller ? `, rolled by ${esc(w.roller)}` : ""}">(${w.roll}${w.roller ? `, ${esc(w.roller)}` : ""})</span>` : "";
       const gmBtns = gmView() && atlas()?.rollWeather ? `<span class="hh-wx-btns">
@@ -1284,7 +1317,7 @@ Hooks.once("init", () => {
     endSession, location: locationText, setLocation: async text => { const before = locationText(); await setState({ location: String(text ?? "").trim() }); Log.locationChanged(before, locationText()); },
     log: { live: Log.live, note: text => Log.addNote(text, game.user), markdown: n => Log.logPage(n)?.getFlag(ID, "md") ?? null, folder: Log.logDir,
       readRecap: n => Log.readFile(Log.recapFile(n)) } };
-  Log.configure({ party, isPC, stash: stashActor, location: locationText, weather: () => safe(() => atlas()?.weather()) });
+  Log.configure({ party, isPC, stash: stashActor, location: locationText, weather: weatherNow });
   Tools.configure({ state, setState, sessions, locationText, begin: () => beginSession() });
   Log.registerHooks();
 });
@@ -1313,10 +1346,19 @@ Hooks.on("getSceneControlButtons", controls => {
 });
 
 // Everything the board shows is live: redraw (debounced) when any of it changes.
-const watched = ["campaign-ledger.", "campaign-atlas.", "campaign-professions.", "house-rules-engine.", `${ID}.`];
+const watched = ["campaign-ledger.", "campaign-atlas.", "campaign-professions.", "house-rules-engine.", "simple-timekeeping.configuration", `${ID}.`];
 Hooks.on("updateSetting", s => { if ( watched.some(p => String(s.key).startsWith(p)) ) Hearth.refresh(); });
 Hooks.on("createSetting", s => { if ( watched.some(p => String(s.key).startsWith(p)) ) Hearth.refresh(); });
 for ( const h of ["updateActor", "createActor", "deleteActor", "createItem", "updateItem", "deleteItem", "createActiveEffect", "updateActiveEffect",
-  "deleteActiveEffect", "createJournalEntryPage", "updateJournalEntryPage", "deleteJournalEntryPage", "updateWorldTime"] ) {
+  "deleteActiveEffect", "createJournalEntryPage", "updateJournalEntryPage", "deleteJournalEntryPage"] ) {
   Hooks.on(h, () => Hearth.refresh());
 }
+// A running clock (Simple Timekeeping's) moves world time all through play. Without the Ledger, whose panel shows the
+// hour, the board only changes when the date does.
+let shownDate = "";
+Hooks.on("updateWorldTime", () => {
+  const date = World.dateText();
+  if ( !ledger() && date && date === shownDate ) return;
+  shownDate = date;
+  Hearth.refresh();
+});

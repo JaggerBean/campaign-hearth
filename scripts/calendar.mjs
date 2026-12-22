@@ -86,8 +86,9 @@ export function dateParts(calendar = game.time.calendar, components = game.time.
   };
 }
 
-/** Is the world calendar this one? */
-export const isActive = () => game.settings.get("dnd5e", "calendar") === CAL_KEY;
+/** Is the world calendar this one? Chosen in dnd5e's settings, and not replaced since by a module such as Simple Timekeeping. */
+export const isActive = () => game.settings.get("dnd5e", "calendar") === CAL_KEY
+  && CONFIG.time.worldCalendarConfig === CONFIG.DND5E.calendar.calendars.find(c => c.value === CAL_KEY)?.config;
 
 /** True in the season marked as winter (the Atlas uses it for winter weather), or null if this calendar isn't in use. */
 export function isWinter() {

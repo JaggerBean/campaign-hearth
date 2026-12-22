@@ -337,6 +337,7 @@
 .campaign-hearth .hh-rib.hh-s1 { background: var(--s1); }
 .campaign-hearth .hh-rib.hh-s2 { background: var(--s2); }
 .campaign-hearth .hh-rib.hh-s3 { background: var(--s3); }
+.campaign-hearth .hh-rib.hh-rib-plain { background: var(--hh-muted); }
 .campaign-hearth .hh-rib.hh-rib-view { opacity: 0.75; }
 .campaign-hearth .hh-rib.hh-rib-now { opacity: 1; }
 .campaign-hearth .hh-rib b { position: absolute; top: -4px; width: 3px; height: 15px; margin-left: -1.5px; border-radius: 2px; background: var(--hh-text); box-shadow: 0 0 6px var(--hh-text); }

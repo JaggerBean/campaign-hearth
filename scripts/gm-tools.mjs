@@ -6,6 +6,7 @@
 //  - First-run setup for a new world: the calendar's name, year and moons, and whether it's the world calendar.
 
 import * as Cal from "./calendar.mjs";
+import * as World from "./world-calendar.mjs";
 
 const ID = "campaign-hearth";
 const { ApplicationV2, DialogV2 } = foundry.applications.api;
@@ -50,13 +51,12 @@ export async function setDate() {
   const months = cal?.months?.values ?? [];
   if ( !months.length ) return ui.notifications.warn("The world calendar has no months.");
   const c = game.time.components ?? {};
-  const yearZero = cal.years?.yearZero ?? 0;
   const opts = months.map((m, i) => `<option value="${i}" ${i === c.month ? "selected" : ""}>${esc(game.i18n.localize(m.name))}</option>`).join("");
   const content = `<div class="campaign-hearth-dialog cui">
     <p class="hint">Moves the world clock. Rests, dawn, weather and the calendar all follow it.</p>
     <div class="form-group"><label>Day</label><input type="number" name="day" min="1" max="99" step="1" value="${(c.dayOfMonth ?? 0) + 1}"></div>
     <div class="form-group"><label>Month</label><select name="month">${opts}</select></div>
-    <div class="form-group"><label>Year</label><input type="number" name="year" step="1" value="${(c.year ?? 0) + yearZero}"></div>
+    <div class="form-group"><label>Year</label><input type="number" name="year" step="1" value="${(c.year ?? 0) + World.yearShift()}"></div>
     <div class="form-group"><label>Time</label><div class="form-fields"><input type="number" name="hour" min="0" max="${(cal.days?.hoursPerDay ?? 24) - 1}" value="${c.hour ?? 8}"> :
       <input type="number" name="minute" min="0" max="59" value="${c.minute ?? 0}"></div></div>
   </div>`;
@@ -64,11 +64,8 @@ export async function setDate() {
     ok: { label: "Set", icon: "fa-solid fa-check", callback: (event, button) => new foundry.applications.ux.FormDataExtended(button.form).object } });
   if ( !data ) return;
   const m = Math.max(0, Math.min(months.length - 1, Number(data.month) || 0));
-  const dim = months[m]?.days ?? 30;
-  const day = Math.max(1, Math.min(dim, Math.round(Number(data.day) || 1)));
-  const dayOfYear = months.slice(0, m).reduce((s, x) => s + (x.days ?? 0), 0) + day - 1;
-  const t = cal.componentsToTime({ year: Math.round(Number(data.year) || 0) - yearZero, day: dayOfYear,
-    hour: Math.round(Number(data.hour) || 0), minute: Math.round(Number(data.minute) || 0), second: 0 });
+  const t = World.timeOf({ year: data.year, month: m, day: data.day, hour: data.hour, minute: data.minute });
+  if ( t === null ) return ui.notifications.warn(`That year has no ${game.i18n.localize(months[m].name)}, so the date wasn't changed.`);
   await game.time.advance(t - game.time.worldTime);
 }
 
@@ -158,6 +155,8 @@ export async function firstRun() {
   const saved = game.settings.storage.get("world").find(s => s.key === `${ID}.calendar`);
   if ( saved ) { await ctx.setState({ setupDone: true }); return; }
   const def = Cal.calendarDef();
+  // A world that has chosen a calendar keeps it unless the GM says otherwise.
+  const chosen = game.settings.storage.get("world").some(s => s.key === "dnd5e.calendar") || !!game.modules.get("simple-timekeeping")?.active;
   const content = `<div class="campaign-hearth-dialog cui">
     <p>The Hearth is the screen every session starts on. A few things about this campaign first; all of them can be changed later (the calendar editor, the Art button).</p>
     <div class="form-group"><label>Calendar name</label><input type="text" name="name" value="${esc(def.name)}"></div>
@@ -165,7 +164,8 @@ export async function firstRun() {
     <div class="form-group"><label>How years are written</label><input type="text" name="yearFormat" value="${esc(def.yearFormat)}" placeholder="Year {y}, {y} DR, {y} AF…"></div>
     <div class="form-group stacked"><label>Moons</label><input type="text" name="moons" value="${esc(def.moons.map(m => `${m.name}: ${m.cycle}`).join(", "))}" placeholder="Name: days in a cycle, separated by commas. Blank for none.">
       <p class="hint">e.g. "Selûne: 30" or "The Moon: 28, The Red Eye: 41".</p></div>
-    <div class="form-group"><label class="checkbox"><input type="checkbox" name="use" checked> Use the campaign calendar as this world's calendar (12 months of 28 days, 4 seasons; reloads everyone)</label></div>
+    <div class="form-group"><label class="checkbox"><input type="checkbox" name="use" ${chosen ? "" : "checked"}> Use the campaign calendar as this world's calendar (12 months of 28 days, 4 seasons; reloads everyone)</label></div>
+    ${chosen ? `<p class="hint">This world already has a calendar, and the Hearth reads it as it is. Tick the box only to replace it.</p>` : ""}
   </div>`;
   const data = await DialogV2.prompt({ classes: ["cui-app", "cui-dialog"], window: { title: `Set up the Hearth: ${game.world.title}`, icon: "fa-solid fa-fire" }, position: { width: 560 }, content, rejectClose: false,
     ok: { label: "Save", icon: "fa-solid fa-check", callback: (event, button) => new foundry.applications.ux.FormDataExtended(button.form).object } });

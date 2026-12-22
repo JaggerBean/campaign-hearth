@@ -10,6 +10,7 @@
  *   - as a file, worlds/<world>/session-logs/Session N - Log.md, which can be linked into an Obsidian vault.
  * A recap written outside Foundry as "Session N - Recap.md" in the same folder is offered when session N+1 begins.
  */
+import * as World from "./world-calendar.mjs";
 const ID = "campaign-hearth";
 const OWN = CONST.DOCUMENT_OWNERSHIP_LEVELS;
 const INV = ["weapon", "equipment", "consumable", "tool", "container", "loot"];
@@ -31,14 +32,9 @@ const plain = html => {
   d.innerHTML = String(html ?? "");
   return (d.textContent ?? "").replace(/\s+/g, " ").trim();
 };
-const spd = () => {
-  const d = game.time.calendar?.days ?? {};
-  return (Number(d.hoursPerDay) || 24) * (Number(d.minutesPerHour) || 60) * (Number(d.secondsPerMinute) || 60);
-};
-const dayNo = t => Math.floor(t / spd());
-const fmt = (t, f) => { try { return game.time.calendar.format(game.time.calendar.timeToComponents(t), f); } catch(err) { return ""; } };
-const dateOf = t => fmt(t, "formatMonthDayYear");
-const monthDayOf = t => fmt(t, "formatMonthDay");
+const dayNo = t => World.dayIndex(t);
+const dateOf = t => World.dateText(t);
+const monthDayOf = t => World.monthDayText(t);
 const clockOf = t => {
   try {
     const c = game.time.calendar.timeToComponents(t);
