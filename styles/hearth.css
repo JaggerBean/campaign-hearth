@@ -1,8 +1,8 @@
 /* Campaign Hearth: a full-screen title card. Everything is scoped to .campaign-hearth and sets its own colors. */
 
 /* 0.7.0 shared design system: the board follows the player's look (the --ui-* tokens, campaign dark as the fallback);
-   the art, the title over it and the "Previously on" recap keep the Hearth's own fixed dark look in any theme. */
-#campaign-hearth.campaign-hearth, .campaign-hearth .hh-art, .campaign-hearth .hh-recap {
+   the art and the title over it keep the Hearth's own fixed dark look in any theme. */
+#campaign-hearth.campaign-hearth, .campaign-hearth .hh-art {
   --hh-ink: var(--ui-bg, #0f0c09);
   --hh-surface: color-mix(in srgb, var(--ui-card, #18130e) 88%, transparent);
   --hh-raised: var(--ui-header, #2c241a);
@@ -22,15 +22,15 @@
   --hh-horde: #9d2a1c;
   --hh-blight: #a46bf0;
 }
-/* The art, title and recap: the Hearth's own look, whatever the player's theme. */
-.campaign-hearth .hh-art, .campaign-hearth .hh-recap {
+/* The art and title: the Hearth's own look, whatever the player's theme. */
+.campaign-hearth .hh-art {
   --ui-bg: #0f0c09; --ui-card: #1c1610; --ui-header: #2c241a; --ui-input: rgba(10, 8, 6, 0.55); --ui-text: #eadfc8; --ui-muted: #a99b82;
   --ui-accent: #c9a45c; --ui-accent-text: #1a1206; --ui-border: rgba(234, 223, 200, 0.26); --ui-line: rgba(234, 223, 200, 0.12);
   --ui-good: #79b066; --ui-bad: #d0624a; --ui-texture: linear-gradient(transparent, transparent);
   --ui-font-title: "Palatino Linotype", "Book Antiqua", Palatino, "Iowan Old Style", Georgia, serif;
   --ui-font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-.campaign-hearth .hh-art, .campaign-hearth .hh-recap { --hh-brass-hi: #f0cf86; color: var(--hh-text); font-family: var(--hh-sans); font-size: 13px; }
+.campaign-hearth .hh-art { --hh-brass-hi: #f0cf86; color: var(--hh-text); font-family: var(--hh-sans); font-size: 13px; }
 #campaign-hearth.campaign-hearth {
   --hh-page: var(--ui-bg, #0f0c09);
   position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
@@ -127,8 +127,9 @@
 /* ----- recap ----- */
 .campaign-hearth .hh-recap {
   position: relative; margin-bottom: 20px; padding: 22px 26px 18px; border-radius: 10px;
-  background: linear-gradient(180deg, rgba(58, 44, 28, 0.6), rgba(30, 23, 16, 0.75)), var(--hh-surface);
-  border: 1px solid rgba(201, 164, 92, 0.35); box-shadow: inset 0 1px 0 rgba(255, 230, 180, 0.08), 0 10px 30px rgba(0, 0, 0, 0.35);
+  color: var(--hh-text); font-family: var(--hh-sans); font-size: 13px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hh-brass) 9%, transparent), transparent 70%), var(--hh-surface);
+  border: 1px solid color-mix(in srgb, var(--hh-brass) 38%, transparent); box-shadow: var(--ui-shadow, 0 10px 30px rgba(0, 0, 0, 0.35));
   backdrop-filter: blur(6px);
 }
 .campaign-hearth .hh-recap::before, .campaign-hearth .hh-recap::after {
@@ -143,11 +144,11 @@
 .campaign-hearth .hh-nav:not([disabled]):hover { background: var(--hh-raised); }
 .campaign-hearth .hh-recap-text {
   margin-top: 14px; max-height: 38vh; overflow-y: auto; padding-right: 6px;
-  font: 16px/1.65 var(--hh-serif); color: #efe5cf; scrollbar-width: thin; scrollbar-color: var(--hh-line-strong) transparent;
+  font: 16px/1.65 var(--hh-serif); color: var(--hh-text); scrollbar-width: thin; scrollbar-color: var(--hh-line-strong) transparent;
 }
 .campaign-hearth .hh-recap-text p { margin: 0 0 0.8em; }
 .campaign-hearth .hh-recap-text > p:first-child:not(.hh-muted)::first-letter { float: left; font: 600 3.1em/0.85 var(--hh-serif); padding: 6px 8px 0 0; color: var(--hh-brass-hi); }
-.campaign-hearth .hh-recap-text a.content-link { background: rgba(201, 164, 92, 0.15); border-color: rgba(201, 164, 92, 0.4); color: var(--hh-brass-hi); }
+.campaign-hearth .hh-recap-text a.content-link { background: color-mix(in srgb, var(--hh-brass) 15%, transparent); border-color: color-mix(in srgb, var(--hh-brass) 40%, transparent); color: var(--hh-brass-hi); }
 .campaign-hearth .hh-recap-text section.secret { border-left: 3px solid var(--hh-blight); padding-left: 10px; color: var(--hh-muted); }
 .campaign-hearth .hh-recap > footer { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
 .campaign-hearth .hh-recap-empty { text-align: center; }

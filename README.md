@@ -1,4 +1,4 @@
-# Campaign Hearth (0.8.0)
+# Campaign Hearth (0.8.1)
 
 The screen every session starts on. A full-screen title card with painted art on one side and the board on the other: the session number, the in-game date, the "Previously on…" recap, and dashboards players can read before play begins. Players stay on it until the GM lets them in.
 
@@ -15,7 +15,7 @@ Standalone. It reads Campaign Ledger, Campaign Atlas and Campaign Professions wh
 
 ## Look (0.7.0)
 
-The board (top bar, panels, calendar, threads, stash, the chronicle), the buttons, the calendar and weather editors and the Hearth's dialogs follow the player's look. **The art, the title over it and the "Previously on" card keep the Hearth's own look in any theme.** Each player picks their own look (Custom Sheets: **Your look** in the Game Settings sidebar, or the sheet's settings); a player who hasn't picked one gets D&D Beyond dark. Without Custom Sheets, the campaign's dark look. The buttons, tabs, cards, fields and dialogs come from the shared UI kit (`styles/ui-kit.css`, copied in from `shared-ui` by `Install-Modules.ps1`: don't edit the copy).
+The board (top bar, the "Previously on" card since 0.8.1, panels, calendar, threads, stash, the chronicle), the buttons, the calendar and weather editors and the Hearth's dialogs follow the player's look. **The art and the title over it keep the Hearth's own look in any theme.** Each player picks their own look (Custom Sheets: **Your look** in the Game Settings sidebar, or the sheet's settings); a player who hasn't picked one gets D&D Beyond dark. Without Custom Sheets, the campaign's dark look. The buttons, tabs, cards, fields and dialogs come from the shared UI kit (`styles/ui-kit.css`, copied in from `shared-ui` by `Install-Modules.ps1`: don't edit the copy).
 
 ## GM tools (0.6.0)
 - **Prepare the next session** (pen button in the bar, any time, even while a session runs or before session 1): title, recap or campaign intro, where the party is. Nothing changes for players until **Begin session**, which starts from the draft. Before session 1 the card shows the intro you've drafted, with **Prepare session 1** / **Edit the intro**.
