@@ -469,6 +469,9 @@
 .campaign-hearth-window .hh-wx-editor footer button { width: auto; }
 .campaign-hearth-window .hh-wx-status { flex: 1; opacity: 0.8; }
 .campaign-hearth-dialog h4 { margin: 8px 0 4px; }
+.campaign-hearth-dialog .hh-pick { display: grid; gap: 4px; max-height: 50vh; overflow-y: auto; }
+.campaign-hearth-dialog .hh-pick label { display: grid; grid-template-columns: auto 32px 1fr; gap: 10px; align-items: center; cursor: pointer; }
+.campaign-hearth-dialog .hh-pick img { width: 32px; height: 32px; border: 0; border-radius: 50%; object-fit: cover; object-position: top; }
 
 .campaign-hearth .hh-crest { width: 26px; height: 26px; border-radius: 4px; object-fit: contain; vertical-align: middle; margin-right: 8px; }
 .campaign-hearth .hh-crest-blank { display: inline-flex; align-items: center; justify-content: center; color: #f3e7c9; font-size: 14px; }

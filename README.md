@@ -75,7 +75,7 @@ Session 1's card reads "The story begins…" instead of "Previously on…", and 
 ## Panels
 | Panel | Shows | Needs |
 |---|---|---|
-| The party | Portrait, class and level, hit points (and temporary), AC, passive Perception, inspiration, exhaustion, lasting failed death saves, conditions, active training with days done. Click a card to open the sheet. | The Ledger's active roster, or player-owned characters without it |
+| The party | Portrait, class and level, hit points (and temporary), AC, passive Perception, inspiration, exhaustion, lasting failed death saves, conditions, active training with days done. Click a card to open the sheet. Without the Ledger, the GM can choose who's in the party. | The Ledger's active roster, or player-owned characters without it |
 | The world today | Date and time, season, weather, the party's region with tier and blight level, known gathering nodes there | Ledger, Atlas |
 | Open threads | Goals and leads the GM writes. New ones are hidden from players until you show them; tick them off when done. | — |
 | Party stash | A dnd5e Group actor's coin and items, grouped and searchable, plus the party's purses and the charter's larder and vault. "Open stash" opens the group sheet, where players move items and coin. The GM can create the stash in one click (every player owns it). | Professions for charter storage |

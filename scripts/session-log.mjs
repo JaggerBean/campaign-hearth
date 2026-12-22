@@ -14,8 +14,8 @@ const ID = "campaign-hearth";
 const OWN = CONST.DOCUMENT_OWNERSHIP_LEVELS;
 const INV = ["weapon", "equipment", "consumable", "tool", "container", "loot"];
 
-let ctx = { party: () => [], stash: () => null, location: () => "", weather: () => null };
-/** Hearth hands over how to read the party, the stash, the location and the weather. */
+let ctx = { party: () => [], isPC: a => !!a?.hasPlayerOwner && a.type === "character", stash: () => null, location: () => "", weather: () => null };
+/** Hearth hands over how to read the party (and who counts as one of them), the stash, the location and the weather. */
 export function configure(c) { ctx = { ...ctx, ...c }; }
 
 const isLeadGM = () => !!game.users.activeGM?.isSelf;
@@ -420,7 +420,7 @@ const tracked = new Map(); // combat id -> { round }
 const hpCache = new Map(); // actor uuid -> hp
 let lastHit = null; // { who, ts } of the last damage roll, to say who dropped a foe
 
-const isPC = a => !!a?.hasPlayerOwner && a.type === "character";
+const isPC = a => ctx.isPC(a);
 
 function onCreateChatMessage(msg) {
   if ( !recording() ) return;

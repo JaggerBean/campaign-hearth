@@ -394,12 +394,37 @@ async function endSession({ ask = true } = {}) {
 /*  Data for the panels                          */
 /* -------------------------------------------- */
 
+const playerCharacters = () => game.actors.filter(a => a.type === "character" && a.hasPlayerOwner).sort((a, b) => a.name.localeCompare(b.name));
+
+/** The characters the GM picked for the board, or null for every player character. The Ledger's roster replaces it. */
+function pickedParty() {
+  if ( ledger() ) return null;
+  const ids = (state().party ?? []).filter(id => game.actors.get(id));
+  return ids.length ? ids : null;
+}
+
 function party() {
   const l = ledger();
-  const ids = safe(() => l?.activeRoster(), null);
-  const actors = ids ? ids.map(id => game.actors.get(id)).filter(Boolean)
-    : game.actors.filter(a => a.type === "character" && a.hasPlayerOwner).sort((a, b) => a.name.localeCompare(b.name));
-  return actors;
+  const ids = safe(() => l?.activeRoster(), null) ?? pickedParty();
+  return ids ? ids.map(id => game.actors.get(id)).filter(Boolean) : playerCharacters();
+}
+
+/** Is this actor one of the party? The session log uses it to tell the players' characters from everyone else. */
+const isPC = a => !!a?.hasPlayerOwner && a.type === "character" && (pickedParty()?.includes(a.id) ?? true);
+
+/** Pick who is in the party (GM), so spare copies, retired characters and test sheets stay off the board. */
+async function chooseParty() {
+  if ( !game.user.isGM ) return;
+  const all = playerCharacters(), now = new Set(party().map(a => a.id));
+  const content = `<div class="campaign-hearth-dialog cui"><p class="hint">Tick the characters to show on the Hearth. Their purses are the ones it adds up, and the session log treats them as the party.
+      Tick everyone to include new characters as they are made.</p>
+    <div class="hh-pick">${all.map(a => `<label class="checkbox"><input type="checkbox" name="${a.id}" ${now.has(a.id) ? "checked" : ""}>
+      <img src="${esc(a.img)}" alt=""><span>${esc(a.name)}</span></label>`).join("")}</div></div>`;
+  const data = await DialogV2.prompt({ classes: ["cui-app", "cui-dialog"], window: { title: "Who's in the party", icon: "fa-solid fa-users" }, content, rejectClose: false, position: { width: 440 },
+    ok: { label: "Save", icon: "fa-solid fa-check", callback: (event, button) => new foundry.applications.ux.FormDataExtended(button.form).object } });
+  if ( !data ) return;
+  const ids = all.map(a => a.id).filter(id => data[id]);
+  await setState({ party: ids.length === all.length ? [] : ids });
 }
 
 function stashActor() {
@@ -727,7 +752,8 @@ export class Hearth extends ApplicationV2 {
         </div>
         ${statuses ? `<div class="hh-pc-fx">${statuses}</div>` : ""}
       </div>`;
-    }).join("")}</div>`;
+    }).join("")}</div>${gmView() && !l && playerCharacters().length > 1
+      ? `<button type="button" class="hh-more" data-act="party-pick"><i class="fa-solid fa-users"></i> Choose who's in the party</button>` : ""}`;
   }
 
   _calendar() {
@@ -992,6 +1018,7 @@ export class Hearth extends ApplicationV2 {
     switch ( act ) {
       case "close": return this.close();
       case "calendar-edit": return CalendarEditor.open();
+      case "party-pick": return chooseParty();
       case "cal-move": this.calOffset = (this.calOffset ?? 0) + Number(el.dataset.d); return this.render();
       case "cal-today": this.calOffset = 0; return this.render();
       case "atlas": return atlas()?.open();
@@ -1257,7 +1284,7 @@ Hooks.once("init", () => {
     endSession, location: locationText, setLocation: async text => { const before = locationText(); await setState({ location: String(text ?? "").trim() }); Log.locationChanged(before, locationText()); },
     log: { live: Log.live, note: text => Log.addNote(text, game.user), markdown: n => Log.logPage(n)?.getFlag(ID, "md") ?? null, folder: Log.logDir,
       readRecap: n => Log.readFile(Log.recapFile(n)) } };
-  Log.configure({ party, stash: stashActor, location: locationText, weather: () => safe(() => atlas()?.weather()) });
+  Log.configure({ party, isPC, stash: stashActor, location: locationText, weather: () => safe(() => atlas()?.weather()) });
   Tools.configure({ state, setState, sessions, locationText, begin: () => beginSession() });
   Log.registerHooks();
 });
