@@ -70,13 +70,15 @@ function formatCp(cp) {
   return `${Math.round((Number(cp) || 0) / 100).toLocaleString()} gp`;
 }
 
-const COINS = [["pp", "Platinum"], ["gp", "Gold"], ["ep", "Electrum"], ["sp", "Silver"], ["cp", "Copper"]];
+const ALL_COINS = [["pp", "Platinum"], ["gp", "Gold"], ["ep", "Electrum"], ["sp", "Silver"], ["cp", "Copper"]];
+/** Only the coins this world uses: a world can take currencies out of CONFIG.DND5E.currencies. */
+const coins = () => ALL_COINS.filter(([k]) => k in CONFIG.DND5E.currencies);
 function coinHTML(currency = {}, { empty = "No coin" } = {}) {
-  const parts = COINS.filter(([k]) => Number(currency[k]) > 0)
+  const parts = coins().filter(([k]) => Number(currency[k]) > 0)
     .map(([k, label]) => `<span class="hh-coin hh-coin-${k}" title="${label}"><i></i>${Number(currency[k]).toLocaleString()}<small>${k}</small></span>`);
   return parts.length ? parts.join("") : `<span class="hh-muted">${empty}</span>`;
 }
-function addCoins(into, c = {}) { for ( const [k] of COINS ) into[k] = (into[k] ?? 0) + (Number(c[k]) || 0); return into; }
+function addCoins(into, c = {}) { for ( const [k] of coins() ) into[k] = (into[k] ?? 0) + (Number(c[k]) || 0); return into; }
 
 /* -------------------------------------------- */
 /*  Holding the players at the Hearth           */
